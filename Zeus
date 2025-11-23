@@ -2,8 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>التقاط وإرسال صورة إلى تيليغرام</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>كاميرا + إرسال إلى تيليغرام</title>
 
 <style>
     body {
@@ -11,27 +11,33 @@
         font-family: "Cairo", sans-serif;
         background: linear-gradient(135deg, #1d2671, #c33764);
         color: white;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
         text-align: center;
         padding: 20px;
     }
-    h1 { margin-bottom: 15px; }
 
-    video, img {
-        width: 90%;
-        max-width: 380px;
-        border-radius: 20px;
-        margin-top: 15px;
-        box-shadow: 0 0 20px rgba(255,255,255,0.3);
+    h1 {
+        margin-top: 20px;
     }
 
-    input, button {
+    video, img {
+        margin-top: 15px;
         width: 90%;
-        max-width: 380px;
+        max-width: 400px;
+        border-radius: 20px;
+        box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+    }
+
+    textarea, input, button {
+        width: 90%;
+        max-width: 400px;
         padding: 12px;
-        border: none;
         border-radius: 10px;
-        margin-top: 10px;
+        border: none;
         font-size: 1em;
+        margin-top: 10px;
     }
 
     button {
@@ -40,15 +46,9 @@
         cursor: pointer;
         transition: 0.3s;
     }
-
     button:hover {
         background: #0072ff;
         transform: scale(1.05);
-    }
-
-    #status {
-        margin-top: 15px;
-        font-size: 1.1em;
     }
 </style>
 </head>
@@ -61,11 +61,11 @@
 <video id="video" autoplay playsinline></video>
 <button id="captureBtn">التقاط الصورة</button>
 
-<!-- الصورة الملتقطة -->
+<!-- الصورة -->
 <canvas id="canvas" style="display:none;"></canvas>
 <img id="captured" style="display:none;" alt="الصورة الملتقطة">
 
-<!-- معلومات البوت -->
+<!-- إدخال بيانات التلغرام -->
 <input type="text" id="token" placeholder="Bot Token">
 <input type="text" id="chatid" placeholder="Chat ID">
 
@@ -75,10 +75,64 @@
 
 <script>
 // تشغيل الكاميرا الأمامية
-navigator.mediaDevices.getUserMedia({
-    video: { facingMode: "user" }
-})
+navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
 .then(stream => {
-    document.getElementById("video").srcObject = stream;
+    document.getElementById('video').srcObject = stream;
 })
-.catch(err => {
+.catch(err => alert("خطأ في تشغيل الكاميرا: " + err));
+
+// التقاط الصورة
+document.getElementById("captureBtn").onclick = function () {
+    let video = document.getElementById("video");
+    let canvas = document.getElementById("canvas");
+    let captured = document.getElementById("captured");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    let ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0);
+
+    let dataUrl = canvas.toDataURL("image/png");
+    captured.src = dataUrl;
+    captured.style.display = "block";
+};
+
+// إرسال الصورة إلى تيليغرام
+document.getElementById("sendBtn").onclick = function () {
+    let token = document.getElementById("token").value.trim();
+    let chatId = document.getElementById("chatid").value.trim();
+    let canvas = document.getElementById("canvas");
+
+    if (!token || !chatId) {
+        document.getElementById("status").innerText = "8166977574 ⚠️ 8313533882:AAGCMhJ-YFRZXZbcpOn83B8M2D1c8dznz-A Chat ID.";
+        return;
+    }
+
+    // تحويل الصورة إلى Blob
+    canvas.toBlob(function (blob) {
+        let formData = new FormData();
+        formData.append("chat_id", chatId);
+        formData.append("photo", blob, "image.png");
+
+        fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.ok) {
+                document.getElementById("status").innerText = "✅ تم إرسال الصورة بنجاح!";
+            } else {
+                document.getElementById("status").innerText = "❌ خطأ: " + data.description;
+            }
+        })
+        .catch(err => {
+            document.getElementById("status").innerText = "❌ فشل الاتصال: " + err;
+        });
+    }, "image/png");
+};
+</script>
+
+</body>
+</html>
